@@ -1,5 +1,26 @@
 {
   "version": 1,
   "receiptPath": ".ofidd/runtime/trust-gates/receipt.json",
-  "gates": []
+  "gates": [
+    {
+      "id": "L0:typecheck",
+      "command": "pnpm typecheck",
+      "budgetMs": 10000
+    },
+    {
+      "id": "L0:manifest",
+      "command": "pnpm check:manifest",
+      "budgetMs": 5000
+    },
+    {
+      "id": "L1:unit",
+      "command": "pnpm test",
+      "budgetMs": 20000
+    },
+    {
+      "id": "L1:e2e",
+      "command": "pnpm test:e2e",
+      "budgetMs": 60000
+    }
+  ]
 }

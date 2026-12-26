@@ -1,0 +1,172 @@
+{
+  "v": 1,
+  "id": "code-review",
+  "name": "Code review",
+  "description": "Pull request, batch, and spec review with line-range comments, findings triage, verification receipts, and a structured verdict. Layout adapts to the data: batch hub, compact diff, full workbench, or spec document.",
+  "tags": ["code-review", "pull-request", "diff", "spec-review", "verification"],
+  "instructions": "instructions.md",
+  "assetsDir": "assets",
+  "requiresCapabilities": [
+    { "provider": "visel-git", "methods": ["git.diff", "git.show"] },
+    { "provider": "visel-fs", "methods": ["fs.read"] }
+  ],
+  "dataSchema": {
+    "type": "object",
+    "description": "Supply exactly one of `pr`, `prs`, or `spec` (with mode \"spec\").",
+    "properties": {
+      "v": { "const": 1 },
+      "mode": { "enum": ["review", "multi-pr", "spec"] },
+      "layout": { "enum": ["auto", "compact", "full"] },
+      "diffMode": { "enum": ["unified", "split"] },
+      "repo": { "type": "string" },
+      "title": { "type": "string" },
+      "pr": {
+        "type": "object",
+        "required": ["title", "files"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+          "number": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "repo": { "type": "string" },
+          "author": { "type": "string" },
+          "url": { "type": "string" },
+          "base": { "type": "string" },
+          "head": { "type": "string" },
+          "baseRef": { "type": "string" },
+          "headRef": { "type": "string" },
+          "layout": { "enum": ["auto", "compact", "full"] },
+          "diffMode": { "enum": ["unified", "split"] },
+          "summary": { "type": "string" },
+          "description": { "type": "string" },
+          "gate": { "enum": ["pass", "fail", "warn"] },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "oldPath": { "type": "string" },
+                "status": { "enum": ["added", "modified", "deleted", "renamed", "copied"] },
+                "additions": { "type": "integer", "minimum": 0 },
+                "deletions": { "type": "integer", "minimum": 0 },
+                "patch": { "type": "string" },
+                "binary": { "type": "boolean" },
+                "moved": { "type": "boolean" },
+                "tier": { "enum": ["must-read", "redline", "skip"] },
+                "language": { "type": "string" }
+              }
+            }
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "summary": { "type": "string" },
+                "files": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": {
+                "id": { "type": "string" },
+                "severity": { "enum": ["blocker", "high", "medium", "nit"] },
+                "title": { "type": "string" },
+                "body": { "type": "string" },
+                "file": { "type": "string" },
+                "line": { "type": "integer", "minimum": 1 },
+                "endLine": { "type": "integer", "minimum": 1 },
+                "side": { "enum": ["old", "new"] }
+              }
+            }
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["hash", "subject"],
+              "properties": {
+                "hash": { "type": "string" },
+                "shortHash": { "type": "string" },
+                "subject": { "type": "string" },
+                "body": { "type": "string" },
+                "author": { "type": "string" },
+                "authoredAt": { "type": "string" },
+                "files": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "spec": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "lang": { "type": "string" },
+              "markdown": { "type": "string" },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["title", "body"],
+                  "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "level": { "type": "integer" }, "body": { "type": "string" } }
+                }
+              },
+              "translations": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": { "title": { "type": "string" }, "markdown": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "status"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "command": { "type": "string" },
+                "status": { "enum": ["pass", "fail", "warn", "skip"] },
+                "durationMs": { "type": "number", "minimum": 0 },
+                "output": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "prs": {
+        "type": "array",
+        "description": "Batch review. Each item has the same shape as `pr`.",
+        "items": { "type": "object", "required": ["title", "files"] }
+      },
+      "spec": {
+        "type": "object",
+        "description": "Standalone spec review (mode \"spec\"). Same shape as `pr.spec`.",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "lang": { "type": "string" },
+          "markdown": { "type": "string" },
+          "sections": { "type": "array" },
+          "translations": { "type": "object" }
+        }
+      },
+      "receipts": {
+        "type": "array",
+        "description": "Receipts for spec mode. Pull requests carry their own `receipts`.",
+        "items": { "type": "object", "required": ["name", "status"] }
+      }
+    }
+  }
+}
