@@ -14,22 +14,37 @@ import { TAGS } from './data.js'
  */
 
 const SAVE_DELAY = 250
+const DECISIONS = new Set(['accepted', 'dismissed', 'open'])
+
+/** @param {unknown} v @returns {v is Record<string, any>} */
+const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** @returns {Draft} */
 export function emptyDraft() {
-  return { annotations: [], specAnnotations: [], findingDecisions: {}, viewed: [], summary: '', submitted: null }
+  return { annotations: [], specAnnotations: [], findingDecisions: Object.create(null), viewed: [], summary: '', submitted: null }
 }
 
 /** @param {any} value @returns {Draft} */
 function restore(value) {
   const draft = emptyDraft()
   if (!value || typeof value !== 'object') return draft
-  if (Array.isArray(value.annotations)) draft.annotations = value.annotations.filter(a => a && typeof a.file === 'string')
-  if (Array.isArray(value.specAnnotations)) draft.specAnnotations = value.specAnnotations.filter(a => a && typeof a.section === 'string')
-  if (value.findingDecisions && typeof value.findingDecisions === 'object') draft.findingDecisions = { ...value.findingDecisions }
+  const isAnnotation = a => isRecord(a) && typeof a.id === 'string' && typeof a.file === 'string' && Number.isInteger(a.startLine) &&
+    Number.isInteger(a.endLine) && (a.side === 'old' || a.side === 'new') && typeof a.tag === 'string' && typeof a.body === 'string'
+  const isSpecAnnotation = a => isRecord(a) && typeof a.id === 'string' && typeof a.section === 'string' && Number.isInteger(a.block) &&
+    typeof a.tag === 'string' && typeof a.body === 'string'
+  if (Array.isArray(value.annotations)) draft.annotations = value.annotations.filter(isAnnotation)
+  if (Array.isArray(value.specAnnotations)) draft.specAnnotations = value.specAnnotations.filter(isSpecAnnotation).map(a => ({ quote: '', ...a }))
+  if (isRecord(value.findingDecisions)) {
+    for (const [id, d] of Object.entries(value.findingDecisions)) {
+      if (!isRecord(d) || !DECISIONS.has(d.status)) continue
+      draft.findingDecisions[id] = typeof d.note === 'string' && d.note ? { status: d.status, note: d.note } : { status: d.status }
+    }
+  }
   if (Array.isArray(value.viewed)) draft.viewed = value.viewed.filter(v => typeof v === 'string')
   if (typeof value.summary === 'string') draft.summary = value.summary
-  if (value.submitted && typeof value.submitted === 'object') draft.submitted = value.submitted
+  if (isRecord(value.submitted) && typeof value.submitted.verdict === 'string') {
+    draft.submitted = { verdict: value.submitted.verdict, at: String(value.submitted.at ?? ''), count: Number.isInteger(value.submitted.count) ? value.submitted.count : 0 }
+  }
   return draft
 }
 
@@ -104,8 +119,9 @@ export async function createReviewStore({ bridge, scope }) {
     },
     /** @param {string} id @param {Decision['status']} status @param {string} [note] */
     decide(id, status, note) {
-      const prev = draft.findingDecisions[id]
-      const next = { status, ...(note !== undefined ? { note } : prev?.note ? { note: prev.note } : {}) }
+      const prev = decisionOf(draft, id)
+      const kept = note !== undefined ? note : prev?.note
+      const next = kept ? { status, note: kept } : { status }
       if (status === 'open' && !next.note) delete draft.findingDecisions[id]
       else draft.findingDecisions[id] = next
       emit({ kind: 'finding', findingId: id })
@@ -128,6 +144,11 @@ export async function createReviewStore({ bridge, scope }) {
 }
 
 /** @typedef {Awaited<ReturnType<typeof createReviewStore>>} ReviewStore */
+
+/** Own decision for a finding id (ids are data, so never read through the prototype chain). @param {Draft} draft @param {string} id */
+export function decisionOf(draft, id) {
+  return Object.hasOwn(draft.findingDecisions, id) ? draft.findingDecisions[id] : undefined
+}
 
 /**
  * Build the structured submission payload for a pull request review.

@@ -58,8 +58,10 @@ export function parseBlocks(markdown) {
       blocks.push({ type: 'list', ordered, items })
       continue
     }
+    // Paragraph: always consume the current line so unmatched block syntax (a lone `|`, an empty `## `) cannot stall the loop.
     const body = []
-    while (i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*>|\s*\|)/.test(lines[i]) && !isList(lines[i])) body.push(lines[i++].trim())
+    do body.push(lines[i++].trim())
+    while (i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s+\S|\s*>|\s*\|)/.test(lines[i]) && !isList(lines[i]))
     blocks.push({ type: 'p', text: body.join(' ') })
   }
   return blocks
@@ -69,7 +71,7 @@ export function parseBlocks(markdown) {
 export function inline(text) {
   /** @type {(Node | string)[]} */
   const out = []
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\([^)\s]+\))|(~~[^~]+~~)/g
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\p{L}\p{N}_])_[^_\s][^_]*_(?![\p{L}\p{N}_]))|(\[[^\]]+\]\([^)\s]+\))|(~~[^~]+~~)/gu
   let last = 0
   for (let m; (m = re.exec(text));) {
     if (m.index > last) out.push(text.slice(last, m.index))

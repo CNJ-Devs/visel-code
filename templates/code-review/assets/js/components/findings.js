@@ -1,6 +1,7 @@
 // Finding card shared by the Overview list, the compact strip, and inline diff rows.
 
 import { h, icon, replace } from '../dom.js'
+import { decisionOf } from '../annotations.js'
 import { inline } from '../markdown.js'
 
 export const SEVERITY_LABEL = { blocker: 'Blocker', high: 'High', medium: 'Medium', nit: 'Nit' }
@@ -15,16 +16,24 @@ export function findingCard(finding, ctx) {
   const root = h('article', { class: 'finding', dataset: { finding: finding.id, severity: finding.severity } })
 
   function render() {
-    const d = ctx.store.draft.findingDecisions[finding.id]
+    const d = decisionOf(ctx.store.draft, finding.id)
     const st = d?.status ?? 'open'
     root.className = ['finding', ctx.inline && 'finding-inline', st !== 'open' && `is-${st}`].filter(Boolean).join(' ')
     const decide = (/** @type {'accepted' | 'dismissed'} */ next) => () => ctx.store.decide(finding.id, st === next ? 'open' : next)
+    const saveNote = () => {
+      if (!noteOpen) return
+      noteOpen = false
+      const text = noteInput.value.trim()
+      if (text === (d?.note ?? '')) render()
+      else ctx.store.decide(finding.id, st, text)
+    }
     const noteInput = /** @type {HTMLInputElement} */ (h('input', {
       class: 'finding-note-input', type: 'text', placeholder: 'Note for the author', value: d?.note ?? '', 'aria-label': 'Finding note',
       onkeydown: (/** @type {KeyboardEvent} */ e) => {
-        if (e.key === 'Enter') { e.preventDefault(); noteOpen = false; ctx.store.decide(finding.id, st, noteInput.value.trim()) }
+        if (e.key === 'Enter') { e.preventDefault(); saveNote() }
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteOpen = false; render() }
       },
+      onblur: saveNote,
     }))
     replace(root,
       h('div', { class: 'finding-head' },
@@ -33,7 +42,8 @@ export function findingCard(finding, ctx) {
         st !== 'open' ? h('span', { class: 'finding-state' }, st === 'accepted' ? 'Accepted' : 'Dismissed') : null),
       finding.body ? h('p', { class: 'finding-body' }, ...inline(finding.body)) : null,
       d?.note && !noteOpen ? h('p', { class: 'finding-note' }, h('span', { class: 'finding-note-label' }, 'Note'), d.note) : null,
-      noteOpen ? noteInput : null,
+      noteOpen ? h('div', { class: 'finding-note-edit' }, noteInput,
+        h('button', { class: 'btn btn-primary btn-xs', type: 'button', onmousedown: (/** @type {Event} */ e) => e.preventDefault(), onclick: saveNote }, 'Save')) : null,
       h('div', { class: 'finding-foot' },
         location && !ctx.inline && ctx.onJump
           ? h('button', { class: 'loc', type: 'button', onclick: () => ctx.onJump?.(finding), title: 'Show in diff' }, location)
@@ -41,7 +51,8 @@ export function findingCard(finding, ctx) {
         h('span', { class: 'spacer' }),
         h('button', { class: ['btn btn-xs', st === 'accepted' ? 'btn-on' : 'btn-ghost'], type: 'button', 'aria-pressed': String(st === 'accepted'), onclick: decide('accepted') }, icon('check', 12), 'Accept'),
         h('button', { class: ['btn btn-xs', st === 'dismissed' ? 'btn-on' : 'btn-ghost'], type: 'button', 'aria-pressed': String(st === 'dismissed'), onclick: decide('dismissed') }, 'Dismiss'),
-        h('button', { class: 'btn btn-ghost btn-xs', type: 'button', onclick: () => { noteOpen = true; render(); noteInput.focus() } }, d?.note ? 'Edit note' : 'Note')))
+        h('button', { class: 'btn btn-ghost btn-xs', type: 'button', onclick: () => { noteOpen = true; render() } }, d?.note ? 'Edit note' : 'Note')))
+    if (noteOpen) noteInput.focus()
   }
   render()
   const off = ctx.store.subscribe(change => { if (change.kind === 'finding' && change.findingId === finding.id) render() })

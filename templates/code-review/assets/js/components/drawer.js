@@ -22,7 +22,7 @@ export function gateIcon(gate) {
 /** Header button that opens the drawer. */
 export function receiptsButton(receipts, gate, onOpen) {
   const s = receiptSummary(receipts)
-  const label = s.failed ? `${s.failed} of ${s.total} checks failed` : s.warned ? `${s.passed}/${s.total} checks passed` : `${s.total} ${s.total === 1 ? 'check' : 'checks'} passed`
+  const label = s.failed ? `${s.failed} of ${s.total} checks failed` : s.passed < s.total ? `${s.passed}/${s.total} checks passed` : `${s.total} ${s.total === 1 ? 'check' : 'checks'} passed`
   return h('button', { class: 'btn btn-quiet checks-btn', type: 'button', dataset: { gate: gate ?? 'none' }, onclick: onOpen, 'aria-haspopup': 'dialog' },
     h('span', { class: 'gate-dot', dataset: { gate: gate ?? 'none' } }, gateIcon(gate)), label)
 }

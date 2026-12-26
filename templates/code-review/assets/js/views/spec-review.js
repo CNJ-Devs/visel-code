@@ -23,10 +23,11 @@ export function renderSpecReview(root, { model, store, bridge, scope }) {
   const gate = gateOf(model.receipts)
   let drawerOpen = false
   const closeDrawer = () => { drawerOpen = false; replace(layer) }
+  const title = h('h1', { class: 'pr-title' }, spec.title)
   const head = h('header', { class: 'pr-head' },
     h('div', { class: 'pr-head-main' },
       h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, model.repo ? h('span', { class: 'crumb' }, model.repo) : null, h('span', { class: 'crumb crumb-strong' }, 'Spec')),
-      h('h1', { class: 'pr-title' }, spec.title),
+      title,
       h('div', { class: 'pr-meta' }, h('span', null, plural(sectionCount, 'section')))),
     model.receipts.length ? h('div', { class: 'pr-head-actions' }, receiptsButton(model.receipts, gate, () => {
       if (drawerOpen) return
@@ -37,14 +38,14 @@ export function renderSpecReview(root, { model, store, bridge, scope }) {
     store, scope,
     counts: () => [plural(store.draft.specAnnotations.length, 'comment')],
     onSubmit: async verdict => {
-      await store.flush()
       const payload = specPayload({ spec, draft: store.draft, verdict })
       await bridge.submit(payload)
       store.markSubmitted({ verdict, at: new Date().toISOString(), count: payload.annotations.length })
+      await store.flush()
     },
   })
   replace(root, h('div', { class: 'app app-compact app-spec' }, h('main', { class: 'main' },
-    h('div', { class: 'main-scroll compact-scroll' }, h('div', { class: 'column column-doc' }, head, h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope })))),
+    h('div', { class: 'main-scroll compact-scroll' }, h('div', { class: 'column column-doc' }, head, h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope, onVariant: variant => { title.textContent = variant.title ?? spec.title } })))),
     bar)), layer)
   /** @param {KeyboardEvent} e */
   const onKey = e => { if (e.key === 'Escape' && drawerOpen) { e.preventDefault(); closeDrawer() } }

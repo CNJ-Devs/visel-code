@@ -94,14 +94,21 @@ export function splitRows(lines) {
   return rows
 }
 
+/** First new-side line a hunk covers (zero-length hunks report the line before the change). @param {Hunk} h */
+const newFrom = h => (h.newLines === 0 ? h.newStart + 1 : h.newStart)
+/** @param {Hunk} h */
+const oldFrom = h => (h.oldLines === 0 ? h.oldStart + 1 : h.oldStart)
+/** Whole-file deletion: there is no new side to expand. @param {Hunk} h */
+const noNewSide = h => h.newStart === 0 && h.newLines === 0
+
 /**
  * Old-minus-new line offset that holds in the unchanged region after `hunk` (or before the first hunk when null).
  * @param {Hunk | null} hunk
  * @param {Hunk | undefined} first
  */
 export function offsetAfter(hunk, first) {
-  if (!hunk) return first ? first.oldStart - first.newStart : 0
-  return (hunk.oldStart + hunk.oldLines) - (hunk.newStart + hunk.newLines)
+  if (!hunk) return first ? oldFrom(first) - newFrom(first) : 0
+  return (oldFrom(hunk) + hunk.oldLines) - (newFrom(hunk) + hunk.newLines)
 }
 
 /**
@@ -113,11 +120,15 @@ export function offsetAfter(hunk, first) {
 export function gaps(hunks) {
   const result = []
   let next = 1
+  let any = false
   hunks.forEach((hunk, index) => {
-    if (hunk.newStart > next) result.push({ index, start: next, end: hunk.newStart - 1 })
-    next = hunk.newStart + hunk.newLines
+    if (noNewSide(hunk)) return
+    any = true
+    const from = newFrom(hunk)
+    if (from > next) result.push({ index, start: next, end: from - 1 })
+    next = Math.max(next, from + hunk.newLines)
   })
-  if (hunks.length) result.push({ index: hunks.length, start: next, end: null })
+  if (any) result.push({ index: hunks.length, start: Math.max(1, next), end: null })
   return result
 }
 
@@ -133,24 +144,29 @@ export function contextLines(content, start, offset) {
 }
 
 /**
- * Insert loaded context for a gap and merge hunks that now touch.
+ * Insert loaded context into a gap and merge hunks that now touch. A gap before a hunk only accepts
+ * lines that end exactly where the hunk begins, so a short read never shifts line numbers.
  * @param {Hunk[]} hunks mutated in place
- * @param {{ index: number, start: number }} gap
+ * @param {{ index: number }} gap
  * @param {string[]} content lines for new-side [start, start + content.length - 1]
+ * @param {number} start
+ * @returns {boolean} whether the lines were inserted
  */
-export function insertContext(hunks, gap, content, start = gap.start) {
-  if (!content.length || !hunks.length) return hunks
+export function insertContext(hunks, gap, content, start) {
+  if (!content.length || !hunks.length || start < 1) return false
   if (gap.index < hunks.length) {
     const next = hunks[gap.index]
-    const offset = next.oldStart - next.newStart
+    if (noNewSide(next) || start + content.length !== newFrom(next)) return false
+    const offset = oldFrom(next) - newFrom(next)
     const lines = contextLines(content, start, offset)
     next.lines.unshift(...lines)
-    next.newStart -= lines.length
-    next.oldStart -= lines.length
+    next.newStart = start
+    next.oldStart = start + offset
     next.newLines += lines.length
     next.oldLines += lines.length
   } else {
-    const last = hunks[hunks.length - 1]
+    const last = [...hunks].reverse().find(h => !noNewSide(h))
+    if (!last || start !== newFrom(last) + last.newLines) return false
     const lines = contextLines(content, start, offsetAfter(last, hunks[0]))
     last.lines.push(...lines)
     last.newLines += lines.length
@@ -159,14 +175,15 @@ export function insertContext(hunks, gap, content, start = gap.start) {
   for (let i = hunks.length - 1; i > 0; i--) {
     const prev = hunks[i - 1]
     const cur = hunks[i]
-    if (prev.newStart + prev.newLines >= cur.newStart) {
+    if (noNewSide(prev) || noNewSide(cur)) continue
+    if (newFrom(prev) + prev.newLines >= newFrom(cur)) {
       prev.lines.push(...cur.lines)
-      prev.newLines = cur.newStart + cur.newLines - prev.newStart
-      prev.oldLines = cur.oldStart + cur.oldLines - prev.oldStart
+      prev.newLines = newFrom(cur) + cur.newLines - newFrom(prev)
+      prev.oldLines = oldFrom(cur) + cur.oldLines - oldFrom(prev)
       hunks.splice(i, 1)
     }
   }
-  return hunks
+  return true
 }
 
 /** Split fetched file content into lines, dropping the empty tail after a final newline. @param {string} content */
@@ -174,16 +191,4 @@ export function toLines(content) {
   const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n')
   if (lines.length && lines[lines.length - 1] === '') lines.pop()
   return lines
-}
-
-/** Locate the hunk + line index for a new-side (or old-side) line number. */
-export function findLine(hunks, line, side = 'new') {
-  for (let h = 0; h < hunks.length; h++) {
-    const lines = hunks[h].lines
-    for (let i = 0; i < lines.length; i++) {
-      const no = side === 'old' ? lines[i].oldNo : lines[i].newNo
-      if (no === line) return { hunk: h, index: i }
-    }
-  }
-  return null
 }

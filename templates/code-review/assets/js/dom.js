@@ -43,6 +43,18 @@ export function replace(el, ...children) {
   return append(el, children)
 }
 
+/** @typedef {{ add: (fn: () => void) => void, dispose: () => void }} Scope */
+
+/** Collects teardown callbacks (subscriptions, listeners) for one render. @returns {Scope} */
+export function createScope() {
+  /** @type {(() => void)[]} */
+  const fns = []
+  return {
+    add(fn) { fns.push(fn) },
+    dispose() { for (const fn of fns.splice(0)) { try { fn() } catch { /* keep disposing */ } } },
+  }
+}
+
 const SVG = 'http://www.w3.org/2000/svg'
 const paths = {
   check: 'M3.5 8.5l3 3 6-7',
@@ -51,10 +63,8 @@ const paths = {
   chevronLeft: 'M10 3L5 8l5 5',
   chevronRight: 'M6 3l5 5-5 5',
   chevronDown: 'M3 6l5 5 5-5',
-  dot: 'M8 8h.01',
   search: 'M7 12A5 5 0 107 2a5 5 0 000 10zM11 11l3 3',
   expand: 'M5 6l3-3 3 3M5 10l3 3 3-3',
-  eye: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 10a2 2 0 100-4 2 2 0 000 4z',
   comment: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   moved: 'M2 8h10M9 5l3 3-3 3',
 }

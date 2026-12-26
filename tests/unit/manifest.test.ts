@@ -30,7 +30,7 @@ describe('manifest', () => {
 
   it('advertises optional capabilities only from the locked contracts', () => {
     expect(manifest.requiresCapabilities).toEqual([
-      { provider: 'visel-git', methods: ['git.diff', 'git.show', 'git.log'] },
+      { provider: 'visel-git', methods: ['git.diff', 'git.show'] },
       { provider: 'visel-fs', methods: ['fs.read'] },
     ])
   })

@@ -47,7 +47,7 @@ export function renderHub(root, { model, stores, router }) {
       h('div', { class: 'hub-sub' }, h('span', { class: 'stat' }, h('span', { class: 'add' }, `+${pr.totals.additions}`), h('span', { class: 'del' }, `−${pr.totals.deletions}`)), h('span', null, plural(pr.totals.files, 'file')))),
     h('div', { class: 'hub-cell', role: 'cell' },
       pr.gate ? h('span', { class: 'gate-badge', dataset: { gate: pr.gate } }, h('span', { class: 'gate-dot', dataset: { gate: pr.gate } }, gateIcon(pr.gate)),
-        pr.gate === 'fail' ? `${s.failed} of ${s.total} failed` : `${GATE_LABEL[pr.gate]}${s.total ? ` · ${s.total}` : ''}`) : h('span', { class: 'muted' }, 'No checks')),
+        pr.gate === 'fail' && s.failed ? `${s.failed} of ${s.total} failed` : `${GATE_LABEL[pr.gate]}${s.total ? ` · ${s.total}` : ''}`) : h('span', { class: 'muted' }, 'No checks')),
     h('div', { class: 'hub-cell hub-findings', role: 'cell' },
       pr.findings.length
         ? Object.entries(counts).filter(([, n]) => n).map(([sev, n]) => h('span', { class: 'sev-count', title: `${n} ${sev}` }, h('span', { class: 'sev-dot', dataset: { severity: sev } }), String(n)))

@@ -61,7 +61,7 @@ describe('context expansion', () => {
   it('inserts context with correct old numbers and merges touching hunks', () => {
     const hunks = parsePatch(patch)
     const lines = Array.from({ length: 26 }, (_, i) => `line ${15 + i}`)
-    insertContext(hunks, { index: 1, start: 15 }, lines)
+    expect(insertContext(hunks, { index: 1 }, lines, 15)).toBe(true)
     expect(hunks).toHaveLength(1)
     const inserted = hunks[0].lines.find(l => l.newNo === 15)
     expect(inserted).toMatchObject({ type: 'ctx', oldNo: 14, text: 'line 15' })
@@ -69,12 +69,40 @@ describe('context expansion', () => {
     expect(gaps(hunks)).toEqual([{ index: 0, start: 1, end: 9 }, { index: 1, start: 43, end: null }])
   })
 
+  it('prepends a partial gap so it ends where the next hunk starts', () => {
+    const hunks = parsePatch(patch)
+    expect(insertContext(hunks, { index: 1 }, ['a', 'b'], 39)).toBe(true)
+    expect(hunks[1]).toMatchObject({ newStart: 39, oldStart: 38, newLines: 4, oldLines: 4 })
+    expect(hunks[1].lines[0]).toEqual({ type: 'ctx', oldNo: 38, newNo: 39, text: 'a' })
+  })
+
+  it('rejects short reads that would not end at the next hunk', () => {
+    const hunks = parsePatch(patch)
+    const before = JSON.stringify(hunks)
+    expect(insertContext(hunks, { index: 1 }, ['only one'], 39)).toBe(false)
+    expect(insertContext(hunks, { index: 0 }, ['x'], 0)).toBe(false)
+    expect(JSON.stringify(hunks)).toBe(before)
+  })
+
   it('appends trailing context after the last hunk', () => {
     const hunks = parsePatch(patch)
-    insertContext(hunks, { index: 2, start: 43 }, ['x', 'y'])
+    expect(insertContext(hunks, { index: 2 }, ['x', 'y'], 43)).toBe(true)
     expect(hunks[1].lines.slice(-2)).toEqual([
       { type: 'ctx', oldNo: 42, newNo: 43, text: 'x' }, { type: 'ctx', oldNo: 43, newNo: 44, text: 'y' },
     ])
+    expect(insertContext(hunks, { index: 2 }, ['z'], 50)).toBe(false)
+  })
+
+  it('offers no gaps for a whole-file deletion and clamps starts to line 1', () => {
+    expect(gaps(parsePatch('@@ -1,3 +0,0 @@\n-a\n-b\n-c'))).toEqual([])
+    expect(gaps(parsePatch('@@ -1,2 +1,1 @@\n-a\n b'))).toEqual([{ index: 1, start: 2, end: null }])
+  })
+
+  it('treats zero-length new ranges as starting after the reported line', () => {
+    const hunks = parsePatch('@@ -10,2 +9,0 @@\n-x\n-y')
+    expect(gaps(hunks)).toEqual([{ index: 0, start: 1, end: 9 }, { index: 1, start: 10, end: null }])
+    expect(insertContext(hunks, { index: 0 }, ['l8', 'l9'], 8)).toBe(true)
+    expect(hunks[0]).toMatchObject({ newStart: 8, oldStart: 8, newLines: 2, oldLines: 4 })
   })
 
   it('splits fetched content into lines without a phantom final line', () => {

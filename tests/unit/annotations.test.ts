@@ -100,3 +100,21 @@ describe('review store', () => {
     })
   })
 })
+
+describe('persisted draft validation', () => {
+  it('drops malformed finding decisions instead of crashing the payload', async () => {
+    const bridge = createBridge({ visel: fakeVisel({ 'code-review:m': { findingDecisions: { f1: null, f2: { status: 'bogus' }, f3: { status: 'accepted', note: 'ok' } } } }).visel })
+    const store = await createReviewStore({ bridge, scope: 'm' })
+    expect(Object.keys(store.draft.findingDecisions)).toEqual(['f3'])
+    const pr = normalize(large).prs[0]
+    expect(reviewPayload({ pr, draft: store.draft, verdict: 'comment' }).findingDecisions).toEqual({ f3: { status: 'accepted', note: 'ok' } })
+  })
+
+  it('persists the submitted state immediately after submit', async () => {
+    const fake = fakeVisel()
+    const store = await createReviewStore({ bridge: createBridge({ visel: fake.visel }), scope: 's' })
+    store.markSubmitted({ verdict: 'approve', at: 'now', count: 0 })
+    await store.flush()
+    expect((fake.kv.get('code-review:s') as any).submitted).toEqual({ verdict: 'approve', at: 'now', count: 0 })
+  })
+})

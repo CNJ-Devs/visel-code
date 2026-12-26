@@ -170,3 +170,113 @@ describe('router', () => {
     expect(slug('%2e/x')).toBe('2e-x')
   })
 })
+
+describe('hostile or malformed data', () => {
+  it('parses unmatched block syntax without stalling', () => {
+    expect(parseBlocks('| standalone pipe')).toEqual([{ type: 'p', text: '| standalone pipe' }])
+    expect(parseBlocks('## ')).toEqual([{ type: 'p', text: '##' }])
+    expect(parseBlocks('| a |\n| b |\ntext').map(b => b.type)).toEqual(['p', 'p'])
+    expect(parseBlocks('x\n## \ny')).toEqual([{ type: 'p', text: 'x ## y' }])
+  })
+
+  it('keeps snake_case identifiers literal while still italicizing _words_', () => {
+    expect(inline('use max_line_length here').every(n => typeof n === 'string')).toBe(true)
+    const em = inline('an _emphasized_ word').find(n => typeof n !== 'string') as HTMLElement
+    expect(em.tagName).toBe('EM')
+  })
+
+  it('never resolves languages through the prototype chain', () => {
+    expect(languageOf('a.constructor')).toBe('plain')
+    expect(languageOf('x', 'toString')).toBe('plain')
+    expect(highlight('const x = 1', 'toString')).toEqual([['', 'const x = 1']])
+  })
+
+  it('stores a finding decision for id "__proto__" as an own entry', async () => {
+    const store = await createReviewStore({ bridge: createBridge({}), scope: 'proto' })
+    store.decide('__proto__', 'accepted')
+    expect(Object.hasOwn(store.draft.findingDecisions, '__proto__')).toBe(true)
+    expect((store.draft.findingDecisions as any).status).toBeUndefined()
+    store.decide('__proto__', 'open')
+    expect(Object.keys(store.draft.findingDecisions)).toEqual([])
+  })
+
+  it('maps reserved or empty route ids to a safe segment', () => {
+    expect(slug('__proto__')).toBe('pr')
+    expect(slug('..')).toBe('pr')
+    expect(normalize({ prs: [{ id: '__proto__', title: 'a', files: [] }, { title: 'b', files: [] }] }).prs[0].id).toBe('pr')
+  })
+
+  it('ignores empty translation keys and fractional heading levels', () => {
+    const spec = normalize({ mode: 'spec', spec: { lang: '__proto__', markdown: 'x', translations: { '': { markdown: 'y' }, fr: { markdown: '## a' } } } }).spec!
+    expect(spec.languages).toEqual(['__proto__', 'fr'])
+    const levels = normalize({ mode: 'spec', spec: { sections: [{ title: 't', body: 'b', level: 2.5 }] } }).spec!
+    expect(levels.variants.default.sections![0].level).toBe(2)
+  })
+})
+
+describe('render lifecycle', () => {
+  it('keeps the subscriber count constant across re-renders', async () => {
+    const pr = normalize(compact).prs[0]
+    const bridge = createBridge({})
+    const store = await createReviewStore({ bridge, scope: 'leak' })
+    let active = 0
+    const subscribe = store.subscribe.bind(store)
+    store.subscribe = fn => { active++; const off = subscribe(fn); return () => { active--; return off() } }
+    const s = scope()
+    const view = createFileView(pr.files[1], { pr, store, bridge, scope: s, mode: () => 'unified', showTier: false, findings: pr.findings })
+    document.body.replaceChildren(view.el)
+    const baseline = active
+    for (let i = 0; i < 5; i++) view.render()
+    store.decide(pr.findings[0].id, 'accepted')
+    view.el.querySelector<HTMLButtonElement>('.ln[data-side="new"][data-line="3"]')!.click()
+    expect(active).toBe(baseline)
+    s.dispose()
+    expect(active).toBe(0)
+  })
+
+  it('serializes concurrent context expansions and keeps line numbers contiguous', async () => {
+    const lines = Array.from({ length: 560 }, (_, i) => `L${i + 1}`)
+    const resolvers: (() => void)[] = []
+    const visel = {
+      request: async (method: string) => (method === 'kv.get' ? null : null),
+      ready: Promise.resolve({}), log: async () => null,
+      capability: {
+        list: async () => ({ providers: [{ v: 1, id: 'visel-git', description: '', methods: { 'git.show': {} } }] }),
+        call: (_p: string, _m: string, params: any) => new Promise(resolve => {
+          resolvers.push(() => resolve({ content: lines.slice(params.startLine - 1, params.endLine).join('\n') + '\n' }))
+        }),
+      },
+    }
+    const bridge = createBridge({ visel })
+    await bridge.capabilities()
+    const pr = normalize(large).prs[0]
+    const store = await createReviewStore({ bridge, scope: 'expand' })
+    const view = createFileView(pr.files[1], { pr, store, bridge, scope: scope(), mode: () => 'unified', showTier: false, findings: [] })
+    document.body.replaceChildren(view.el)
+    const buttons = () => [...view.el.querySelectorAll<HTMLButtonElement>('.expand')]
+    expect(buttons().length).toBe(3)
+    buttons()[1].click()
+    expect(buttons()[1].disabled).toBe(true)
+    buttons()[0].click()
+    buttons()[1].click()
+    for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 0)); resolvers.shift()?.() }
+    await new Promise(r => setTimeout(r, 0))
+    const numbers = [...view.el.querySelectorAll('tr.line')].map(r => Number((r as HTMLElement).dataset.new)).filter(Boolean)
+    expect(new Set(numbers).size).toBe(numbers.length)
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+    expect(numbers[0]).toBe(491)
+  })
+
+  it('hides expansion for added files', async () => {
+    const visel = {
+      request: async () => null, ready: Promise.resolve({}), log: async () => null,
+      capability: { list: async () => ({ providers: [{ v: 1, id: 'visel-fs', description: '', methods: { 'fs.read': {} } }] }), call: async () => ({}) },
+    }
+    const bridge = createBridge({ visel })
+    await bridge.capabilities()
+    const pr = normalize(compact).prs[0]
+    const store = await createReviewStore({ bridge, scope: 'added' })
+    const view = createFileView(pr.files[1], { pr, store, bridge, scope: scope(), mode: () => 'unified', showTier: false, findings: [] })
+    expect(view.el.querySelector('.expand')).toBeNull()
+  })
+})

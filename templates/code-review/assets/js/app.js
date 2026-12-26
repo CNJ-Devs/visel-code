@@ -3,21 +3,11 @@
 import { createReviewStore } from './annotations.js'
 import { createBridge } from './bridge.js'
 import { normalize, prLabel } from './data.js'
-import { h, replace } from './dom.js'
+import { createScope, h, replace } from './dom.js'
 import { createRouter, packRoot } from './router.js'
 import { renderHub } from './views/hub.js'
 import { renderReview } from './views/review.js'
 import { renderSpecReview } from './views/spec-review.js'
-
-function createScope() {
-  /** @type {(() => void)[]} */
-  const fns = []
-  return {
-    /** @param {() => void} fn */
-    add(fn) { fns.push(fn) },
-    dispose() { for (const fn of fns.splice(0)) { try { fn() } catch { /* ignore */ } } },
-  }
-}
 
 /**
  * @param {{ root?: HTMLElement | null, win?: any, base?: string }} [options]
@@ -54,7 +44,8 @@ export async function start({ root = document.getElementById('app'), win = windo
         h('div', { class: 'column' }, h('p', { class: 'empty-state' }, 'No pull request data.'))))))
       return
     }
-    const pr = route.view === 'pr' ? model.prs.find(p => p.id === route.id) : model.mode === 'review' ? model.prs[0] : null
+    // A single PR never shows the hub, whatever the route says.
+    const pr = model.mode === 'review' ? model.prs[0] : route.view === 'pr' ? model.prs.find(p => p.id === route.id) : null
     if (!pr) {
       root.dataset.view = 'hub'
       document.title = model.title ?? `${model.prs.length} pull requests`

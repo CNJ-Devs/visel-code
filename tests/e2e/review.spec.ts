@@ -115,6 +115,43 @@ test.describe('full workbench', () => {
     await expect(page.locator('.inv-item')).toHaveCount(1)
   })
 
+  test('typing in the file filter keeps focus and never triggers shortcuts', async ({ open }) => {
+    const page = await open(large)
+    await page.getByRole('tab', { name: /Files/ }).click()
+    const search = page.getByRole('searchbox', { name: 'Filter files' })
+    await search.click()
+    await search.pressSequentially('grants')
+    await expect(search).toHaveValue('grants')
+    await expect(search).toBeFocused()
+    await expect(page.locator('.inv-item')).toHaveCount(3)
+    await expect(page.locator('section.file:visible table.diff-split').first()).toBeVisible()
+    await expect(page.locator('section.file:visible table.diff-unified')).toHaveCount(0)
+    await expect(page.locator('.inv-foot')).toContainText('0 of 12 viewed')
+  })
+
+  test('finding notes take focus and save on Enter', async ({ open }) => {
+    const page = await open(large)
+    const card = page.locator('.findings-list .finding', { hasText: 'Defensive copy' })
+    await card.getByRole('button', { name: 'Note', exact: true }).click()
+    const input = card.getByRole('textbox', { name: 'Finding note' })
+    await expect(input).toBeFocused()
+    await input.pressSequentially('Cache later; not hot yet.')
+    await input.press('Enter')
+    await expect(card.locator('.finding-note')).toContainText('Cache later; not hot yet.')
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('shortcuts pause while the checks drawer is open', async ({ open }) => {
+    const page = await open(large)
+    await page.getByRole('button', { name: '1 of 6 checks failed' }).click()
+    await page.keyboard.press('j')
+    await page.keyboard.press('u')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await expect(page.locator('table.diff-split').first()).toBeVisible()
+  })
+
   test('keyboard shortcuts move between files, toggle viewed, and switch layouts', async ({ open }) => {
     const page = await open(large)
     await page.keyboard.press('j')
@@ -218,6 +255,12 @@ test.describe('batch hub', () => {
     await page.getByRole('link', { name: '4 pull requests' }).click()
     await expect(page).toHaveURL(origin + '/')
     await expect(page.locator('.hub-row[data-pr="pr-77"] .verdict')).toHaveText('Approved')
+  })
+
+  test('a single PR ignores unknown /pr routes instead of showing a hub', async ({ open }) => {
+    const page = await open(compact, { path: '/pr/does-not-exist' })
+    await expect(page.locator('#app')).toHaveAttribute('data-view', 'compact')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(compact.pr.title)
   })
 
   test('never renders the hub for a single PR', async ({ open }) => {

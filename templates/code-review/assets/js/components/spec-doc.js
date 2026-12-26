@@ -17,17 +17,20 @@ export function languageName(code) {
 /** Pick the variant matching the ambient locale, else the primary. @param {import('../data.js').SpecModel} spec */
 export function preferredLanguage(spec, locale = document.documentElement.lang || navigator.language || '') {
   const lower = locale.toLowerCase()
+  const primary = lower.split('-')[0]
+  if (!primary) return spec.lang
   return spec.languages.find(l => l.toLowerCase() === lower) ??
-    spec.languages.find(l => l !== 'default' && lower.startsWith(l.toLowerCase().split('-')[0])) ?? spec.lang
+    spec.languages.find(l => l !== 'default' && l.toLowerCase().split('-')[0] === primary) ?? spec.lang
 }
 
 /**
  * @param {{ spec: import('../data.js').SpecModel, store: import('../annotations.js').ReviewStore,
- *   scope: { add: (fn: () => void) => void }, showTitle?: boolean }} ctx
+ *   scope: { add: (fn: () => void) => void }, showTitle?: boolean, onVariant?: (variant: import('../data.js').SpecVariant) => void }} ctx
  */
 export function createSpecDoc(ctx) {
   const { spec, store } = ctx
   let lang = preferredLanguage(spec)
+  let chosen = false
   /** @type {{ section: string, block: number, quote: string } | null} */
   let composing = null
   const root = h('div', { class: 'doc' })
@@ -37,7 +40,7 @@ export function createSpecDoc(ctx) {
     const switcher = spec.languages.length > 1
       ? h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Language' }, spec.languages.map(code => h('button', {
         type: 'button', role: 'radio', class: 'seg', 'aria-checked': String(code === lang), lang: code === 'default' ? undefined : code,
-        onclick: () => { lang = code; composing = null; render() },
+        onclick: () => { lang = code; chosen = true; composing = null; render() },
       }, languageName(code))))
       : null
     const sections = (variant.sections ?? []).map(section => {
@@ -69,14 +72,22 @@ export function createSpecDoc(ctx) {
         }))
     })
     replace(root,
-      ctx.showTitle || switcher ? h('div', { class: 'doc-top' },
-        ctx.showTitle ? h('h1', { class: 'doc-title' }, variant.title ?? spec.title) : h('span'),
+      ctx.showTitle || switcher ? h('div', { class: ['doc-top', !ctx.showTitle && 'doc-top-end'] },
+        ctx.showTitle ? h('h2', { class: 'doc-title' }, variant.title ?? spec.title) : null,
         switcher) : null,
       sections)
+    ctx.onVariant?.(variant)
   }
 
   const off = store.subscribe(change => { if (change.kind === 'spec') render() })
   ctx.scope.add(off)
+  // Follow host locale changes until the reviewer picks a language.
+  const onContext = () => {
+    const next = preferredLanguage(spec)
+    if (!chosen && next !== lang) { lang = next; composing = null; render() }
+  }
+  window.addEventListener('visel:context', onContext)
+  ctx.scope.add(() => window.removeEventListener('visel:context', onContext))
   render()
   return root
 }

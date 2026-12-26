@@ -1,13 +1,13 @@
 // Single pull request review: compact column for small changes, full rail workbench otherwise.
 
-import { reviewPayload } from '../annotations.js'
+import { decisionOf, reviewPayload } from '../annotations.js'
 import { decisionBar } from '../components/decision.js'
 import { createFileView } from '../components/diff-view.js'
 import { receiptsButton, receiptsDrawer } from '../components/drawer.js'
 import { findingCard, severityFilter } from '../components/findings.js'
 import { createSpecDoc } from '../components/spec-doc.js'
-import { normalizeSpec, prLabel, refRange, SEVERITIES, TIERS } from '../data.js'
-import { h, icon, plural, relativeTime, replace } from '../dom.js'
+import { normalizeSpec, prLabel, refRange, TIERS } from '../data.js'
+import { createScope, h, icon, plural, relativeTime, replace } from '../dom.js'
 import { inline } from '../markdown.js'
 
 const TAB_LABEL = { overview: 'Overview', commits: 'Commits', spec: 'Spec', files: 'Files' }
@@ -99,6 +99,10 @@ export function renderReview(root, ctx) {
 
   // ---------- rail (full) ----------
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Review sections' })
+  // The search field is mounted once; re-renders only touch pills, list and footer so focus and caret survive typing.
+  const pillsWrap = h('div', { class: 'inv-pills' })
+  const listWrap = h('div', { class: 'inv-list' })
+  const footWrap = h('div', { class: 'inv-foot' })
   const inventory = h('div', { class: 'inventory' })
   function renderTabs() {
     replace(tabsEl, pr.tabs.map(tab => h('button', {
@@ -156,21 +160,20 @@ export function renderReview(root, ctx) {
     const groups = pr.showTiers
       ? tiersPresent.map(t => [t, shown.filter(f => f.tier === t)]).filter(([, list]) => list.length)
       : [[null, shown]]
-    replace(inventory,
-      h('div', { class: 'inv-tools' },
-        h('div', { class: 'search' }, icon('search', 14), search),
-        pr.showTiers && tiersPresent.length > 1 ? h('div', { class: 'pills' }, pill('tier', 'all', 'All'), tiersPresent.map(t => pill('tier', t, TIER_LABEL[t], pr.files.filter(f => f.tier === t).length))) : null,
-        statuses.length > 1 ? h('div', { class: 'pills' }, statuses.map(s => pill('status', s, STATUS_LABEL[s] ?? s, pr.files.filter(f => f.status === s).length))) : null),
-      h('div', { class: 'inv-list' },
-        groups.map(([tier, list]) => h('div', { class: 'inv-group' },
-          tier ? h('div', { class: 'inv-group-label', dataset: { tier } }, TIER_LABEL[tier], h('span', null, String(list.length))) : null,
-          h('ul', null, list.map(item)))),
-        shown.length ? null : h('p', { class: 'inv-empty' }, 'No files match.')),
-      h('div', { class: 'inv-foot' },
-        h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(pr.files.length), 'aria-valuenow': String(viewedCount), 'aria-label': 'Files viewed' },
-          h('span', { style: { width: `${pr.files.length ? (viewedCount / pr.files.length) * 100 : 0}%` } })),
-        h('span', null, `${viewedCount} of ${pr.files.length} viewed`)))
+    replace(pillsWrap,
+      pr.showTiers && tiersPresent.length > 1 ? h('div', { class: 'pills' }, pill('tier', 'all', 'All'), tiersPresent.map(t => pill('tier', t, TIER_LABEL[t], pr.files.filter(f => f.tier === t).length))) : null,
+      statuses.length > 1 ? h('div', { class: 'pills' }, statuses.map(s => pill('status', s, STATUS_LABEL[s] ?? s, pr.files.filter(f => f.status === s).length))) : null)
+    replace(listWrap,
+      groups.map(([tier, list]) => h('div', { class: 'inv-group' },
+        tier ? h('div', { class: 'inv-group-label', dataset: { tier } }, TIER_LABEL[tier], h('span', null, String(list.length))) : null,
+        h('ul', null, list.map(item)))),
+      shown.length ? null : h('p', { class: 'inv-empty' }, 'No files match.'))
+    replace(footWrap,
+      h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(pr.files.length), 'aria-valuenow': String(viewedCount), 'aria-label': 'Files viewed' },
+        h('span', { style: { width: `${pr.files.length ? (viewedCount / pr.files.length) * 100 : 0}%` } })),
+      h('span', null, `${viewedCount} of ${pr.files.length} viewed`))
   }
+  if (full) replace(inventory, h('div', { class: 'inv-tools' }, h('div', { class: 'search' }, icon('search', 14), search), pillsWrap), listWrap, footWrap)
 
   // ---------- files panel ----------
   const filesToolbar = h('div', { class: 'files-toolbar' })
@@ -206,10 +209,14 @@ export function renderReview(root, ctx) {
   function overviewPanel() {
     const findingsList = h('div', { class: 'findings-list' })
     const findingsHead = h('div', { class: 'card-head' })
+    let listScope = createScope()
+    ctx.scope.add(() => listScope.dispose())
     const renderFindings = () => {
+      listScope.dispose()
+      listScope = createScope()
       replace(findingsHead, h('h2', { class: 'card-title' }, 'Findings'), severityFilter(pr.findings, state.severity, value => { state.severity = value; renderFindings() }))
       replace(findingsList, pr.findings.filter(f => state.severity === 'all' || f.severity === state.severity)
-        .map(f => findingCard(f, { store, scope: ctx.scope, onJump: jumpToFinding })))
+        .map(f => findingCard(f, { store, scope: listScope, onJump: jumpToFinding })))
     }
     if (pr.findings.length) renderFindings()
     const tiles = pr.showTiers ? h('div', { class: 'tiles' }, TIERS.map(t => {
@@ -254,7 +261,7 @@ export function renderReview(root, ctx) {
   function specPanel() {
     const spec = pr.spec ?? normalizeSpec({ markdown: pr.description, id: 'description' }, pr.title)
     if (!spec) return h('div')
-    return h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope: ctx.scope }))
+    return h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope: ctx.scope, showTitle: true }))
   }
 
   // ---------- assembly ----------
@@ -266,15 +273,15 @@ export function renderReview(root, ctx) {
     store, scope: ctx.scope,
     counts: () => {
       const notes = store.draft.annotations.length + store.draft.specAnnotations.length
-      const triaged = pr.findings.filter(f => store.draft.findingDecisions[f.id]?.status && store.draft.findingDecisions[f.id].status !== 'open').length
+      const triaged = pr.findings.filter(f => { const d = decisionOf(store.draft, f.id); return d && d.status !== 'open' }).length
       const viewed = pr.files.filter(f => store.isViewed(f.path)).length
       return [plural(notes, 'comment'), ...(pr.findings.length ? [`${triaged}/${pr.findings.length} findings triaged`] : []), `${viewed}/${pr.files.length} viewed`]
     },
     onSubmit: async verdict => {
-      await store.flush()
       const payload = reviewPayload({ pr, draft: store.draft, verdict })
       await bridge.submit(payload)
       store.markSubmitted({ verdict, at: new Date().toISOString(), count: payload.annotations.length + (payload.specAnnotations?.length ?? 0) })
+      await store.flush()
     },
   })
 
@@ -396,13 +403,15 @@ export function renderReview(root, ctx) {
       if (typing) t.blur()
       return
     }
-    if (typing) return
+    // The Checks drawer is modal: review shortcuts wait until it closes.
+    if (typing || state.drawer) return
     switch (e.key) {
       case 'j': stepFile(1); break
       case 'k': stepFile(-1); break
       case 'n': stepFinding(1); break
       case 'p': stepFinding(-1); break
       case 'v': {
+        if (full && state.tab !== 'files') return
         const list = visibleViews()
         const view = list[currentIndex(list)]
         if (view) store.toggleViewed(view.path)
@@ -435,4 +444,3 @@ function firstParagraph(markdown) {
   return (markdown ?? '').split(/\n\s*\n/).map(p => p.trim()).find(p => p && !p.startsWith('#')) ?? ''
 }
 
-export { SEVERITIES }

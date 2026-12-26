@@ -3,7 +3,7 @@
 
 /** @typedef {[string, string]} Token  [className, text] */
 
-const KEYWORDS = {
+const KEYWORDS = Object.assign(Object.create(null), {
   js: 'as async await break case catch class const continue debugger default delete do else enum export extends false finally for from function get if implements import in instanceof interface let new null of private protected public readonly return satisfies set static super switch this throw true try type typeof undefined var void while with yield',
   py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return self True try while with yield',
   go: 'break case chan const continue default defer else fallthrough false for func go goto if import interface map nil package range return select struct switch true type var',
@@ -12,28 +12,28 @@ const KEYWORDS = {
   css: 'important inherit initial unset none auto',
   json: 'true false null',
   yaml: 'true false null yes no on off',
-}
+})
 
 /** @type {Record<string, string>} */
-const EXT = {
+const EXT = Object.assign(Object.create(null), {
   js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'js', tsx: 'js', mts: 'js', cts: 'js', vue: 'js', svelte: 'js',
   py: 'py', go: 'go', rs: 'rs', sh: 'sh', bash: 'sh', zsh: 'sh', css: 'css', scss: 'css', less: 'css',
   json: 'json', jsonc: 'json', yml: 'yaml', yaml: 'yaml', md: 'md', markdown: 'md', html: 'html', htm: 'html', svg: 'html', xml: 'html',
   java: 'js', kt: 'js', swift: 'js', c: 'js', h: 'js', cc: 'js', cpp: 'js', hpp: 'js', cs: 'js', rb: 'py', toml: 'yaml',
-}
+})
 
-const sets = Object.fromEntries(Object.entries(KEYWORDS).map(([k, v]) => [k, new Set(v.split(' '))]))
+const sets = new Map(Object.entries(KEYWORDS).map(([k, v]) => [k, new Set(v.split(' '))]))
 
 /** @param {string} path @param {string} [explicit] */
 export function languageOf(path, explicit) {
-  if (explicit) return EXT[explicit] ?? explicit
+  if (explicit) return EXT[explicit] ?? (sets.has(explicit) || explicit === 'md' || explicit === 'html' ? explicit : 'plain')
   const name = path.split('/').pop() ?? ''
   if (name === 'Dockerfile' || name === 'Makefile') return 'sh'
   const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() ?? '' : ''
   return EXT[ext] ?? 'plain'
 }
 
-const LINE_COMMENT = { js: '//', go: '//', rs: '//', css: null, py: '#', sh: '#', yaml: '#' }
+const LINE_COMMENT = new Map([['js', '//'], ['go', '//'], ['rs', '//'], ['py', '#'], ['sh', '#'], ['yaml', '#']])
 
 /**
  * @param {string} text
@@ -41,10 +41,10 @@ const LINE_COMMENT = { js: '//', go: '//', rs: '//', css: null, py: '#', sh: '#'
  * @returns {Token[]}
  */
 export function highlight(text, lang) {
-  if (lang === 'plain' || lang === 'md' || !text) return [['', text]]
   if (lang === 'html') return highlightMarkup(text)
-  const keywords = sets[lang] ?? new Set()
-  const comment = LINE_COMMENT[/** @type {keyof typeof LINE_COMMENT} */ (lang)] ?? null
+  if (!sets.has(lang) || !text) return [['', text]]
+  const keywords = sets.get(lang) ?? new Set()
+  const comment = LINE_COMMENT.get(lang) ?? null
   /** @type {Token[]} */
   const out = []
   let i = 0

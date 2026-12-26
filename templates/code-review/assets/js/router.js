@@ -71,7 +71,9 @@ export function createRouter(baseHref, win = globalThis) {
 
 /** URL-safe route segment. Visel rejects percent-encoded paths, so ids are reduced to [A-Za-z0-9._-]. */
 export function slug(id) {
-  return String(id).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '') || 'pr'
+  const value = String(id).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '')
+  // Visel rejects `__proto__` path segments.
+  return value && value !== '__proto__' ? value : 'pr'
 }
 
 /** Resolve the pack root from a module URL inside `js/`. */

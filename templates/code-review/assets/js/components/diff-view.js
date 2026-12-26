@@ -1,9 +1,9 @@
 // One changed file: sticky header + unified/split diff with line-range annotations,
 // inline findings, lazy patch loading (visel-git) and context expansion (visel-git / visel-fs).
 
-import { annotationCard, composer, tagLabel } from '../annotations.js'
+import { annotationCard, composer } from '../annotations.js'
 import { gaps, insertContext, parsePatch, splitRows, toLines } from '../diff.js'
-import { h, icon, replace } from '../dom.js'
+import { createScope, h, icon, replace } from '../dom.js'
 import { highlight, languageOf } from '../highlight.js'
 import { findingCard } from './findings.js'
 
@@ -82,11 +82,23 @@ export function createFileView(file, ctx) {
   let eof = false
   /** @type {boolean | null} */
   let userCollapsed = null
+  /** Gaps are keyed by the hunk they precede (`null` = after the last hunk); hunk objects survive merges. */
+  /** @type {Set<import('../diff.js').Hunk | null>} */
   const loadingGaps = new Set()
+  /** @type {Set<import('../diff.js').Hunk | null>} */
+  const unavailableGaps = new Set()
+  /** Expansions run one at a time so a merge never invalidates an in-flight gap. */
+  let expansions = Promise.resolve()
+  /** Teardown for subscriptions created by the current body render (inline finding cards). */
+  let renderScope = createScope()
+  ctx.scope.add(() => renderScope.dispose())
+  const headRef = ctx.pr.head || ctx.pr.headRef || ''
+  const baseRef = ctx.pr.base || ctx.pr.baseRef || ''
 
   const canLazy = () => !file.binary && ctx.bridge.can('visel-git', 'git.diff')
-  const canExpand = () => file.status !== 'deleted' && !file.binary &&
-    ((ctx.bridge.can('visel-git', 'git.show') && Boolean(ctx.pr.head || ctx.pr.headRef)) || ctx.bridge.can('visel-fs', 'fs.read'))
+  // Added files show every line already; deleted files have no new side to read.
+  const canExpand = () => file.status !== 'deleted' && file.status !== 'added' && !file.binary &&
+    ((ctx.bridge.can('visel-git', 'git.show') && Boolean(headRef)) || ctx.bridge.can('visel-fs', 'fs.read'))
   const collapsed = () => userCollapsed ?? (ctx.store.isViewed(file.path) || file.tier === 'skip')
 
   const body = h('div', { class: 'file-body' })
@@ -117,7 +129,7 @@ export function createFileView(file, ctx) {
       h('label', { class: ['viewed', viewed && 'is-on'] },
         h('input', {
           type: 'checkbox', checked: viewed, 'aria-label': `Mark ${file.path} as viewed`,
-          onchange: () => { userCollapsed = null; ctx.store.toggleViewed(file.path) },
+          onchange: () => ctx.store.toggleViewed(file.path),
         }), 'Viewed'))
   }
 
@@ -126,7 +138,7 @@ export function createFileView(file, ctx) {
     const rows = []
     for (const finding of ctx.findings) {
       if (finding.side === side && (finding.endLine ?? finding.line) === no) {
-        rows.push(inlineRow(cols, findingCard(finding, { store: ctx.store, inline: true, scope: ctx.scope })))
+        rows.push(inlineRow(cols, findingCard(finding, { store: ctx.store, inline: true, scope: renderScope })))
       }
     }
     for (const a of ctx.store.draft.annotations) {
@@ -208,36 +220,47 @@ export function createFileView(file, ctx) {
   /** @param {{ index: number, start: number, end: number | null } | undefined} gap gap preceding hunk `index` (or trailing) */
   function expandButton(gap) {
     if (!gap || !canExpand()) return null
-    const busy = loadingGaps.has(gap.index)
+    const key = gap.index < hunks.length ? hunks[gap.index] : null
+    if (unavailableGaps.has(key)) return null
     const size = gap.end === null ? null : gap.end - gap.start + 1
     const label = size === null ? 'Show more lines' : size <= EXPAND_STEP ? `Show ${size} hidden line${size === 1 ? '' : 's'}` : `Show ${EXPAND_STEP} more lines`
-    return h('button', { class: 'expand', type: 'button', disabled: busy, title: label, 'aria-label': label, onclick: () => expand(gap) }, icon('expand', 14))
+    return h('button', { class: 'expand', type: 'button', disabled: loadingGaps.has(key), title: label, 'aria-label': label, onclick: () => expand(key) }, icon('expand', 14))
   }
 
-  async function expand(gap) {
-    if (loadingGaps.has(gap.index)) return
-    loadingGaps.add(gap.index)
+  /** @param {import('../diff.js').Hunk | null} key hunk the gap precedes, or null for the trailing gap */
+  function expand(key) {
+    if (loadingGaps.has(key)) return expansions
+    loadingGaps.add(key)
     renderBody()
+    expansions = expansions.then(() => expandGap(key)).catch(() => {}).finally(() => { loadingGaps.delete(key); renderBody() })
+    return expansions
+  }
+
+  /** @param {import('../diff.js').Hunk | null} key */
+  async function expandGap(key) {
+    // Re-resolve against the current hunks: an earlier expansion may have merged or moved this gap.
+    const index = key ? hunks.indexOf(key) : hunks.length
+    const gap = index < 0 ? undefined : gaps(hunks).find(g => g.index === index)
+    if (!gap) return
     const trailing = gap.end === null
-    const end = trailing ? gap.start + EXPAND_STEP - 1 : gap.end
+    const end = trailing ? gap.start + EXPAND_STEP - 1 : /** @type {number} */ (gap.end)
     const start = trailing ? gap.start : Math.max(gap.start, end - EXPAND_STEP + 1)
+    let content
     try {
-      const content = await fetchLines(start, end)
-      if (trailing && content.length < end - start + 1) eof = true
-      insertContext(hunks, gap, content, start)
+      content = await fetchLines(start, end)
     } catch {
       if (trailing) eof = true
-    } finally {
-      loadingGaps.delete(gap.index)
-      renderBody()
+      else unavailableGaps.add(key)
+      return
     }
+    if (trailing && content.length < end - start + 1) eof = true
+    if (!insertContext(hunks, gap, content, start) && !trailing) unavailableGaps.add(key)
   }
 
   /** @param {number} start @param {number} end */
   async function fetchLines(start, end) {
-    const ref = ctx.pr.head ?? ctx.pr.headRef
-    if (ref && ctx.bridge.can('visel-git', 'git.show')) {
-      const r = await ctx.bridge.call('visel-git', 'git.show', { ref, path: file.path, startLine: start, endLine: end })
+    if (headRef && ctx.bridge.can('visel-git', 'git.show')) {
+      const r = await ctx.bridge.call('visel-git', 'git.show', { ref: headRef, path: file.path, startLine: start, endLine: end })
       return toLines(r?.content).slice(0, end - start + 1)
     }
     const r = await ctx.bridge.call('visel-fs', 'fs.read', { path: file.path, startLine: start, endLine: end })
@@ -250,8 +273,8 @@ export function createFileView(file, ctx) {
     renderBody()
     try {
       const r = await ctx.bridge.call('visel-git', 'git.diff', {
-        ...(ctx.pr.base || ctx.pr.baseRef ? { base: ctx.pr.base ?? ctx.pr.baseRef } : {}),
-        ...(ctx.pr.head || ctx.pr.headRef ? { head: ctx.pr.head ?? ctx.pr.headRef } : {}),
+        ...(baseRef ? { base: baseRef } : {}),
+        ...(headRef ? { head: headRef } : {}),
         path: file.path, contextLines: 3, detectRenames: true,
       })
       const match = (r?.files ?? []).find(f => f.path === file.path) ?? r?.files?.[0]
@@ -270,6 +293,8 @@ export function createFileView(file, ctx) {
   }
 
   function renderBody() {
+    renderScope.dispose()
+    renderScope = createScope()
     if (collapsed()) { body.hidden = true; body.replaceChildren(); return }
     body.hidden = false
     if (file.binary) return replace(body, h('p', { class: 'file-msg' }, 'Binary file not shown.'))
@@ -332,7 +357,7 @@ export function createFileView(file, ctx) {
       }
     })
     const trailing = gapList.find(g => g.end === null)
-    if (trailing && !eof && canExpand()) {
+    if (trailing && !eof && !unavailableGaps.has(null) && canExpand()) {
       tbody.appendChild(h('tr', { class: 'hunk-row hunk-tail' },
         h('td', { class: 'num hunk-num', colspan: split ? 1 : 2 }, expandButton(trailing)),
         h('td', { class: 'code hunk-text', colspan: split ? 3 : 1 })))
@@ -360,7 +385,8 @@ export function createFileView(file, ctx) {
 
   const off = ctx.store.subscribe(change => {
     if (change.file !== file.path) return
-    if (change.kind === 'viewed') render()
+    // Marking viewed (checkbox or `v`) hands collapse state back to the viewed flag.
+    if (change.kind === 'viewed') { userCollapsed = null; render() }
     else if (change.kind === 'annotation') render()
   })
   ctx.scope.add(off)
@@ -402,4 +428,3 @@ export function fileAnchor(path) {
   return 'file-' + path.replace(/[^A-Za-z0-9_-]+/g, '-')
 }
 
-export { tagLabel }

@@ -80,7 +80,7 @@ export function gateOf(receipts, explicit) {
   if (['pass', 'fail', 'warn'].includes(explicit)) return explicit
   if (!receipts.length) return null
   if (receipts.some(r => r.status === 'fail')) return 'fail'
-  if (receipts.some(r => r.status === 'warn')) return 'warn'
+  if (receipts.some(r => r.status === 'warn') || !receipts.some(r => r.status === 'pass')) return 'warn'
   return 'pass'
 }
 
@@ -120,7 +120,7 @@ export function sectionsFromMarkdown(markdown) {
 /** @returns {SpecVariant} */
 function variant(raw) {
   const sections = arr(raw?.sections).map((s, i) => ({
-    id: str(s?.id) ?? `section-${i + 1}`, title: str(s?.title) ?? '', level: num(s?.level) ?? 2, body: str(s?.body) ?? str(s?.markdown) ?? '',
+    id: str(s?.id) ?? `section-${i + 1}`, title: str(s?.title) ?? '', level: Math.min(6, Math.max(1, Math.trunc(num(s?.level) ?? 2))), body: str(s?.body) ?? str(s?.markdown) ?? '',
   }))
   const markdown = str(raw?.markdown)
   return { title: str(raw?.title), markdown, sections: sections.length ? sections : markdown ? sectionsFromMarkdown(markdown) : [] }
@@ -130,11 +130,13 @@ function variant(raw) {
 export function normalizeSpec(raw, fallbackTitle) {
   if (raw === undefined || raw === null) return null
   const base = typeof raw === 'string' ? { markdown: raw } : raw
-  const lang = str(base.lang) ?? 'default'
+  const lang = str(base.lang)?.trim() || 'default'
   /** @type {Record<string, SpecVariant>} */
-  const variants = { [lang]: variant(base) }
+  const variants = Object.create(null)
+  variants[lang] = variant(base)
   if (base.translations && typeof base.translations === 'object') {
     for (const [code, value] of Object.entries(base.translations)) {
+      if (!code.trim() || Object.hasOwn(variants, code)) continue
       variants[code] = variant(typeof value === 'string' ? { markdown: value } : value)
     }
   }
@@ -169,7 +171,7 @@ export function normalizePr(raw, index = 0, root = {}) {
   const receipts = normalizeReceipts(raw?.receipts ?? (index === 0 && !Array.isArray(root?.prs) ? root?.receipts : undefined))
   const title = str(raw?.title) ?? 'Untitled change'
   const spec = normalizeSpec(raw?.spec, title)
-  const description = str(raw?.description)
+  const description = str(raw?.description)?.trim() || undefined
   const totals = files.reduce((t, f) => ({ files: t.files + 1, additions: t.additions + f.additions, deletions: t.deletions + f.deletions }), { files: 0, additions: 0, deletions: 0 })
   const sourceId = str(raw?.id) ?? (raw?.number !== undefined ? String(raw.number) : String(index + 1))
   const id = slug(sourceId)
