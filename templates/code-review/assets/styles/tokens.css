@@ -1,0 +1,80 @@
+/* Design tokens. Light/dark resolve through color-scheme, which Visel sets from ambient.theme. */
+
+:root {
+  color-scheme: light dark;
+
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Tonal elevation */
+  --canvas: light-dark(#f4f5f7, #0d0f12);
+  --surface: light-dark(#ffffff, #15181e);
+  --surface-hover: light-dark(#fafbfc, #191c23);
+  --well: light-dark(#eff1f4, #1c2028);
+  --well-strong: light-dark(#e5e8ed, #252a34);
+  --raised: light-dark(#ffffff, #181b22);
+  --code-well: light-dark(#f5f6f8, #101216);
+
+  /* Hairlines: gutters, split divider, drawer edge, inputs only */
+  --hairline: light-dark(rgb(17 24 39 / 0.07), rgb(255 255 255 / 0.06));
+  --hairline-strong: light-dark(rgb(17 24 39 / 0.13), rgb(255 255 255 / 0.11));
+
+  /* Text */
+  --text: light-dark(#161a21, #e6e8ec);
+  --text-2: light-dark(#4b5362, #a3aab7);
+  --text-3: light-dark(#7f8796, #6d7583);
+  --text-on-accent: light-dark(#ffffff, #0b1222);
+
+  /* Accent & semantic */
+  --accent: light-dark(#2d6ae8, #6e9dff);
+  --accent-strong: light-dark(#2259cc, #8cb1ff);
+  --accent-soft: light-dark(rgb(45 106 232 / 0.09), rgb(110 157 255 / 0.13));
+  --focus: light-dark(rgb(45 106 232 / 0.55), rgb(110 157 255 / 0.6));
+  --green: light-dark(#1b7f3b, #52c178);
+  --green-soft: light-dark(rgb(27 127 59 / 0.09), rgb(82 193 120 / 0.12));
+  --red: light-dark(#c9374a, #f27a86);
+  --red-soft: light-dark(rgb(201 55 74 / 0.08), rgb(242 122 134 / 0.12));
+  --amber: light-dark(#a8650a, #e2a54e);
+  --amber-soft: light-dark(rgb(168 101 10 / 0.09), rgb(226 165 78 / 0.12));
+  --purple: light-dark(#7449d1, #a88cff);
+  --neutral-soft: light-dark(rgb(17 24 39 / 0.06), rgb(255 255 255 / 0.07));
+
+  /* Diff */
+  --add-bg: light-dark(#edf8f1, rgb(63 185 80 / 0.09));
+  --add-num: light-dark(#ddf1e4, rgb(63 185 80 / 0.15));
+  --add-word: light-dark(#c2e6cd, rgb(63 185 80 / 0.28));
+  --del-bg: light-dark(#fdf1f1, rgb(248 81 73 / 0.09));
+  --del-num: light-dark(#f8e1e2, rgb(248 81 73 / 0.15));
+  --del-word: light-dark(#f2c8cb, rgb(248 81 73 / 0.28));
+  --hunk-bg: light-dark(#f1f4f9, #181d26);
+  --filler: light-dark(#f8f9fa, #121419);
+  --sel: light-dark(rgb(45 106 232 / 0.10), rgb(110 157 255 / 0.14));
+
+  /* Syntax */
+  --tok-keyword: light-dark(#8a3ab9, #c79bf2);
+  --tok-string: light-dark(#17795a, #84d4aa);
+  --tok-number: light-dark(#b0570b, #efae73);
+  --tok-comment: light-dark(#8a919d, #6b7381);
+  --tok-fn: light-dark(#2456c2, #86aeff);
+  --tok-type: light-dark(#9b5a06, #e7bb79);
+  --tok-prop: light-dark(#0b6b95, #7cc8e6);
+  --tok-punct: var(--text-3);
+
+  /* Severity */
+  --sev-blocker: var(--red);
+  --sev-high: light-dark(#c0560d, #f09a5b);
+  --sev-medium: var(--amber);
+  --sev-nit: var(--text-3);
+
+  /* Shape & depth */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 12px;
+  --shadow-sm: 0 1px 2px light-dark(rgb(17 24 39 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-float: 0 1px 2px light-dark(rgb(17 24 39 / 0.04), rgb(0 0 0 / 0.3)), 0 8px 24px light-dark(rgb(17 24 39 / 0.07), rgb(0 0 0 / 0.35));
+  --shadow-drawer: -16px 0 48px light-dark(rgb(17 24 39 / 0.12), rgb(0 0 0 / 0.5));
+  --scrim: light-dark(rgb(15 18 24 / 0.22), rgb(0 0 0 / 0.5));
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

@@ -1,0 +1,26 @@
+{
+  "name": "visel-code",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:manifest": "node scripts/check-manifest.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "verify:core": "node --no-warnings scripts/verify-core.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "serve": "node tests/harness/server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^22.15.0",
+    "happy-dom": "^20.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
