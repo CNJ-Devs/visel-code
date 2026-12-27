@@ -82,11 +82,20 @@ Drafts (comments, decisions, viewed files, summary) are stored with `kv` under `
 
 The pack works fully offline from `templateData`. Grants add:
 
-| Grant | Enables |
-| --- | --- |
-| `visel-git` `git.diff` | Files without `patch` load their diff when scrolled into view (uses `base`/`head`, or `baseRef`/`headRef`). |
-| `visel-git` `git.show` | "Show hidden lines" between hunks, read from `head`. |
-| `visel-fs` `fs.read` | Context expansion from the working tree when `git.show` is not granted. |
+| Grant | Required `scope` | Enables |
+| --- | --- | --- |
+| `visel-git` `git.diff` | `{ "repoRoot": "/abs/path/to/repo" }` | Files without `patch` load their diff when scrolled into view (uses `base`/`head`, or `baseRef`/`headRef`). |
+| `visel-git` `git.show` | `{ "repoRoot": "/abs/path/to/repo" }` | "Show hidden lines" between hunks, read from `head`. |
+| `visel-fs` `fs.read` | `{ "rootDir": "/abs/path/to/workspace" }` | Context expansion from the working tree when `git.show` is not granted. |
+
+Example `capabilities` array when instantiating:
+
+```json
+[
+  { "provider": "visel-git", "methods": ["git.diff", "git.show"], "scope": { "repoRoot": "/abs/path/to/repo" } },
+  { "provider": "visel-fs", "methods": ["fs.read"], "scope": { "rootDir": "/abs/path/to/workspace" } }
+]
+```
 
 Expansion controls are hidden when neither read capability is granted. Without `git.diff`, a file with no `patch` shows "Diff not included in review data."
 

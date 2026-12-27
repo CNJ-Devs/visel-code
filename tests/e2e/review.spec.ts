@@ -299,3 +299,73 @@ test.describe('theme', () => {
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 245, 247)')
   })
 })
+
+test.describe('responsive side-pane layout', () => {
+  test('keeps full-workbench tabs accessible, sticky headers unclipped, and decision controls non-overflowing across narrow widths', async ({ open }) => {
+    const page = await open(large)
+    await page.setViewportSize({ width: 440, height: 860 })
+    await expect(page.locator('#app')).toHaveAttribute('data-view', 'full')
+    await expect(page.locator('.inventory')).toBeHidden()
+    const filesTab = page.locator('.tabs').getByRole('tab', { name: /Files/ })
+    await expect(filesTab).toBeVisible()
+    await filesTab.click()
+    await expect(page.locator('section.file').first()).toBeVisible()
+
+    // Scroll past the first file's top inside .main-scroll and confirm sticky .file-head sits flush (0 ± 1px)
+    await page.locator('.main-scroll').evaluate(ms => {
+      const firstFile = ms.querySelector('section.file')!
+      ms.scrollTop += Math.ceil(firstFile.getBoundingClientRect().top - ms.getBoundingClientRect().top) + 120
+    })
+    const stickyDelta = await page.evaluate(() => {
+      const ms = document.querySelector('.main-scroll')!.getBoundingClientRect()
+      const fh = document.querySelector('.file-head')!.getBoundingClientRect()
+      return Math.round(fh.top - ms.top)
+    })
+    expect(Math.abs(stickyDelta)).toBeLessThanOrEqual(1)
+
+    // Decision metadata stays readable both before and after submit, and fits at 360px with zero horizontal overflow
+    const beforeSubmit = await page.locator('.decision-counts').evaluate(el => ({
+      scrollW: el.scrollWidth, clientW: el.clientWidth, text: el.textContent,
+    }))
+    expect(beforeSubmit.text).toContain('0/12 viewed')
+    expect(beforeSubmit.scrollW).toBeLessThanOrEqual(beforeSubmit.clientW + 1)
+
+    await page.getByRole('button', { name: 'Request changes' }).click()
+    await expect(page.locator('.decision-done')).toBeVisible()
+    const afterSubmit = await page.locator('.decision-counts').evaluate(el => ({
+      scrollW: el.scrollWidth, clientW: el.clientWidth,
+    }))
+    expect(afterSubmit.scrollW).toBeLessThanOrEqual(afterSubmit.clientW + 1)
+
+    await page.setViewportSize({ width: 360, height: 860 })
+    const narrow360 = await page.evaluate(() => {
+      const inner = document.querySelector('.decision-inner')!.getBoundingClientRect()
+      const btns = [...document.querySelectorAll('.decision-actions button')].map(b => b.getBoundingClientRect())
+      return {
+        docScrollW: document.documentElement.scrollWidth,
+        winW: window.innerWidth,
+        allButtonsContained: btns.every(b => b.left >= inner.left - 1 && b.right <= inner.right + 1),
+      }
+    })
+    expect(narrow360.docScrollW).toBeLessThanOrEqual(narrow360.winW)
+    expect(narrow360.allButtonsContained).toBe(true)
+  })
+
+  test('wraps compact PR header cleanly and keeps sticky file headers unclipped at 440px', async ({ open }) => {
+    const page = await open(compact)
+    await page.setViewportSize({ width: 440, height: 860 })
+    await expect(page.locator('#app')).toHaveAttribute('data-view', 'compact')
+    const headMainW = await page.locator('.pr-head-main').evaluate(el => Math.round(el.getBoundingClientRect().width))
+    expect(headMainW).toBeGreaterThanOrEqual(300)
+    await page.locator('.main-scroll').evaluate(ms => {
+      const firstFile = ms.querySelector('section.file')!
+      ms.scrollTop += Math.ceil(firstFile.getBoundingClientRect().top - ms.getBoundingClientRect().top) + 120
+    })
+    const stickyDelta = await page.evaluate(() => {
+      const ms = document.querySelector('.main-scroll')!.getBoundingClientRect()
+      const fh = document.querySelector('.file-head')!.getBoundingClientRect()
+      return Math.round(fh.top - ms.top)
+    })
+    expect(Math.abs(stickyDelta)).toBeLessThanOrEqual(1)
+  })
+})
