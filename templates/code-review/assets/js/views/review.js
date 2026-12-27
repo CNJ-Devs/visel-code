@@ -267,7 +267,7 @@ export function renderReview(root, ctx) {
   // ---------- assembly ----------
   /** @type {Record<string, HTMLElement>} */
   const panels = {}
-  const mainScroll = h('div', { class: 'main-scroll' })
+  const mainScroll = h('div', { class: 'main-scroll', 'data-visel-scroll-root': '' })
   const layer = h('div', { class: 'layer' })
   const bar = decisionBar({
     store, scope: ctx.scope,
