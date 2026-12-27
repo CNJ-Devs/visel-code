@@ -544,10 +544,32 @@ h2.doc-h { font-size: 17px; }
 .receipt-empty { margin: 0; padding: 0 14px 12px 38px; font-size: 12px; color: var(--text-3); }
 
 @media (max-width: 900px) {
-  .rail { display: none; }
+  .app-full .frame { flex-direction: column; }
+  .rail {
+    width: 100%; flex-direction: row; align-items: center; gap: 4px;
+    padding: 6px 16px 8px; overflow-x: auto; border-bottom: 1px solid var(--hairline);
+  }
+  .tabs { flex-direction: row; gap: 4px; }
+  .tab { gap: 6px; padding: 0 10px; white-space: nowrap; }
+  .inventory { display: none; }
+  .app-full .main { border-top-left-radius: 0; }
+  .app-full .main-scroll { padding: 18px 16px 24px; }
+  .app-full .file-head, .app-full .files-toolbar { top: -18px; }
+  .pr-head { flex-wrap: wrap; gap: 10px 16px; }
+  .app-full .pr-head { padding: 14px 16px 10px; }
+  .app-full .decision { padding: 0 16px 16px; }
   .ov-grid.two, .tiles { grid-template-columns: 1fr; }
   .hub-row { grid-template-columns: minmax(0, 1fr) auto; }
   .hub-row > .hub-cell:nth-child(n+3) { display: none; }
+}
+@media (max-width: 680px) {
+  .decision { padding: 0 16px 16px; }
+  .decision-row { flex-wrap: wrap; gap: 8px; }
+  .decision-meta { width: 100%; flex-wrap: wrap; gap: 4px 12px; }
+  .decision-actions { width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .app-compact .main-scroll, .app-hub .main-scroll { padding: 18px 16px 24px; }
+  .app-compact .file-head, .app-compact .files-toolbar { top: -18px; }
+  .doc-wrap { padding: 20px 18px 24px 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

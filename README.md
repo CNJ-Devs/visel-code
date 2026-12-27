@@ -25,7 +25,7 @@ Read `instructions` in the response, build `templateData`, and instantiate:
   "params": {
     "templateId": "code-review", "key": "review-72", "title": "PR #72",
     "data": { "v": 1, "pr": { "id": "pr-72", "number": 72, "title": "…", "repo": "owner/repo", "files": [ … ] } },
-    "capabilities": [{ "provider": "visel-git", "methods": ["git.diff", "git.show"] }]
+    "capabilities": [{ "provider": "visel-git", "methods": ["git.diff", "git.show"], "scope": { "repoRoot": "/abs/path/to/repo" } }]
   }
 }
 ```
