@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BANNED, checkPack, compileSchema, findBanned } from '../../scripts/check-manifest.mjs'
+import { BANNED, checkPack, compileSchema, findBanned, validateChrome } from '../../scripts/check-manifest.mjs'
 import { batch, compact, large, lazy, spec } from '../fixtures/data.mjs'
 
 const pack = join(import.meta.dirname, '../../templates/code-review')
@@ -39,6 +39,36 @@ describe('manifest', () => {
     const html = readFileSync(join(pack, 'assets/index.html'), 'utf8')
     for (const ref of html.matchAll(/(?:href|src)="\/([^"]+)"/g)) {
       expect(assets.some(a => a.full.endsWith(ref[1]))).toBe(true)
+    }
+  })
+
+  it('declares bounded outer chrome aligned with tokens.css and rejects unsafe chrome', () => {
+    expect(manifest.chrome).toMatchObject({
+      border: 'none',
+      light: { surface: '#f4f5f7', sidebar: '#ffffff', ink: '#161a21', accent: '#2d6ae8', onScroll: { borderColor: 'rgba(17, 24, 39, 0.07)' } },
+      dark: { surface: '#0d0f12', sidebar: '#15181e', ink: '#e6e8ec', accent: '#6e9dff', onScroll: { borderColor: 'rgba(255, 255, 255, 0.06)' } },
+      solo: { height: 42 },
+      dock: { height: 56 },
+    })
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    for (const bad of [
+      { solo: { height: 0 } },
+      { dock: { height: 80 } },
+      { dock: { overlay: true } },
+      { ink: 'transparent' },
+      { accent: 'rgba(45, 106, 232, 0.5)' },
+      { sidebar: '#ffffff80' },
+      { backdropBlur: 30 },
+      { onScroll: { threshold: 0, surface: '#000' } },
+      { onScroll: { unknownKey: true } },
+      { solo: { height: undefined } },
+      { light: undefined },
+      JSON.parse('{"__proto__":{"polluted":true}}'),
+      new Date(),
+      circular,
+    ]) {
+      expect(validateChrome(bad).length, String(bad)).toBeGreaterThan(0)
     }
   })
 

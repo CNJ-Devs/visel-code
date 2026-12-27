@@ -15,7 +15,7 @@ export function renderSpecReview(root, { model, store, bridge, scope }) {
   const spec = model.spec
   const layer = h('div', { class: 'layer' })
   if (!spec) {
-    replace(root, h('div', { class: 'app app-compact' }, h('main', { class: 'main' }, h('div', { class: 'main-scroll' },
+    replace(root, h('div', { class: 'app app-compact' }, h('main', { class: 'main' }, h('div', { class: 'main-scroll', 'data-visel-scroll-root': '' },
       h('div', { class: 'column' }, h('p', { class: 'empty-state' }, 'No spec content in review data.'))))))
     return
   }
@@ -45,7 +45,7 @@ export function renderSpecReview(root, { model, store, bridge, scope }) {
     },
   })
   replace(root, h('div', { class: 'app app-compact app-spec' }, h('main', { class: 'main' },
-    h('div', { class: 'main-scroll compact-scroll' }, h('div', { class: 'column column-doc' }, head, h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope, onVariant: variant => { title.textContent = variant.title ?? spec.title } })))),
+    h('div', { class: 'main-scroll compact-scroll', 'data-visel-scroll-root': '' }, h('div', { class: 'column column-doc' }, head, h('div', { class: 'doc-wrap' }, createSpecDoc({ spec, store, scope, onVariant: variant => { title.textContent = variant.title ?? spec.title } })))),
     bar)), layer)
   /** @param {KeyboardEvent} e */
   const onKey = e => { if (e.key === 'Escape' && drawerOpen) { e.preventDefault(); closeDrawer() } }

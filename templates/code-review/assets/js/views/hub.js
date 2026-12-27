@@ -60,7 +60,7 @@ export function renderHub(root, { model, stores, router }) {
           h('span', { class: 'hub-sub' }, `${viewed}/${pr.files.length} viewed`))))
   }
 
-  replace(root, h('div', { class: 'app app-hub' }, h('main', { class: 'main' }, h('div', { class: 'main-scroll' }, h('div', { class: 'hub' },
+  replace(root, h('div', { class: 'app app-hub' }, h('main', { class: 'main' }, h('div', { class: 'main-scroll', 'data-visel-scroll-root': '' }, h('div', { class: 'hub' },
     h('header', { class: 'hub-head' },
       model.repo ? h('div', { class: 'crumbs' }, h('span', { class: 'crumb' }, model.repo)) : null,
       h('h1', { class: 'hub-h1' }, model.title ?? `${prs.length} pull requests`),

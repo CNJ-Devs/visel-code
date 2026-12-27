@@ -117,4 +117,4 @@ Example: restyle without touching behavior.
   "overrides": { "styles/tokens.css": ":root { --accent: #7c3aed; … }" } }
 ```
 
-Keep exported function names when overriding a module; other modules import them.
+Keep exported function names when overriding a module; other modules import them. `manifest.json` sets default outer frame `chrome` aligned with `styles/tokens.css` (and shifts to `--surface` in full-workbench mode); pass `chrome` (or `null`) to `template.instantiate` to override or reset it.

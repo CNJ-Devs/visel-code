@@ -13,6 +13,7 @@
  *   can: (provider: string, method: string) => boolean,
  *   call: (provider: string, method: string, params?: any) => Promise<any>,
  *   log: (type: string, data: any) => void,
+ *   setChrome: (chrome: any) => void,
  * }} Bridge
  */
 
@@ -61,6 +62,9 @@ export function createBridge(win = globalThis) {
     },
     log(type, data) {
       try { visel?.log(type, data)?.catch?.(() => {}) } catch { /* logging is best effort */ }
+    },
+    setChrome(chrome) {
+      try { visel?.request?.('chrome.set', { chrome })?.catch?.(() => {}) } catch { /* best effort on older runtimes */ }
     },
   }
 }
