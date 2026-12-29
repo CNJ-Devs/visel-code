@@ -12,6 +12,7 @@
     "check:manifest": "node scripts/check-manifest.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "verify": "npx --yes --package=https://github.com/CNJ-Devs/trust-gates/archive/4bc2458e9c84b513d79544e65c569f744d367ad1.tar.gz -- trust-gates-run --repo .",
     "verify:core": "node --no-warnings scripts/verify-core.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "serve": "node tests/harness/server.mjs"

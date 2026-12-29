@@ -18,4 +18,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: node scripts/run-gates.mjs
+      - run: npx --yes --package=https://github.com/CNJ-Devs/trust-gates/archive/4bc2458e9c84b513d79544e65c569f744d367ad1.tar.gz -- trust-gates-run --repo .
