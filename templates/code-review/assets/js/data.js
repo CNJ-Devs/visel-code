@@ -27,7 +27,7 @@ const STATUSES = new Set(['added', 'modified', 'deleted', 'renamed', 'copied'])
 /** @param {unknown} v */ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
 const SKIP = [/(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|Cargo\.lock|go\.sum|poetry\.lock)$/, /\.snap$/, /(^|\/)(dist|build|vendor|__generated__)\//, /\.min\.(js|css)$/, /\.generated\./]
-const REDLINE = [/^\.github\//, /(^|\/)migrations?\//, /(^|\/)trust-gates\.json$/, /(^|\/)scripts\/(run-gates|gate-check)\./, /(^|\/)(Dockerfile|docker-compose\.ya?ml)$/, /(^|\/)\.env/, /(^|\/)(auth|security|permissions?|secrets?)[/.]/i, /(^|\/)package\.json$/]
+const REDLINE = [/^\.github\//, /(^|\/)migrations?\//, /(^|\/)\.(?:trust-gates|ofidd)\//, /(^|\/)trust-gates\.json$/, /(^|\/)scripts\/(run-gates|gate-check)\./, /(^|\/)(Dockerfile|docker-compose\.ya?ml)$/, /(^|\/)\.env/, /(^|\/)(auth|security|permissions?|secrets?)[/.]/i, /(^|\/)package\.json$/]
 
 /** Fallback tier when the agent did not supply one. */
 export function autoTier(file) {
