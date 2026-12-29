@@ -15,6 +15,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["templates/code-review/assets/js/**/*.js", "tests/**/*.ts", "tests/**/*.mjs", "tests/**/*.js", "scripts/*.mjs", "playwright.config.ts", "vitest.config.ts"],
-  "exclude": ["scripts/run-gates.mjs", "scripts/gate-check.mjs"]
+  "include": ["templates/code-review/assets/js/**/*.js", "tests/**/*.ts", "tests/**/*.mjs", "tests/**/*.js", "scripts/*.mjs", "playwright.config.ts", "vitest.config.ts"]
 }

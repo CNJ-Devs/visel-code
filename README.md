@@ -48,7 +48,7 @@ The data contract, result payloads, keyboard shortcuts, and per-module override 
 ```bash
 pnpm install
 pnpm serve                 # static harness at http://127.0.0.1:4173 (no bridge)
-node scripts/run-gates.mjs # L0 typecheck + manifest, L1 unit + e2e
+pnpm verify                # L0 typecheck + manifest, L1 unit + e2e (via pinned trust-gates)
 pnpm verify:core           # local: drive the pack through a real @visel/core checkout (VISEL_CORE=<path>)
 pnpm screenshots --out <dir>
 ```
